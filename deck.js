@@ -183,6 +183,9 @@
     if (chrome.counter) chrome.counter.textContent = `${pad(cur + 1)} / ${pad(slides.length)}`;
     if (chrome.bar) chrome.bar.style.transform = `scaleX(${(cur + 1) / slides.length})`;
     if (location.hash !== `#${cur + 1}`) history.replaceState(null, '', `${location.search}#${cur + 1}`);
+    slides.forEach((sl, idx) => sl.querySelectorAll('video.k-v3d-vid').forEach(v => {
+      if (idx === cur) v.play().catch(() => {}); else v.pause();
+    }));
     renderNotes();
   }
   /* 標題自動保持一行：不同手機／瀏覽器字寬不同，標題一折行就把整頁往下推、壓到結論條。
