@@ -156,4 +156,19 @@ section[data-title="共享決策"] .k-vcard li{font-size:29px;line-height:1.36}
 body.k-reflow .k-v3d-stage{height:auto !important;aspect-ratio:3/2;max-height:380px}
 body.k-reflow .k-v3d figcaption{font-size:18px}
 
+/* ---- 封面核准碼、Disclaimers 與處方資訊摘要 ---- */
+.k-cover-code{position:absolute;right:54px;bottom:70px;font-size:20px;font-weight:700;color:#5F6B77;z-index:3}
+.k-disc-card{background:#F7F9FB;border:2px solid #D5DDE6;border-left:10px solid #24476E;border-radius:14px;padding:24px 30px;font-size:25px;line-height:1.54;color:#1E2833}
+.k-disc-card.en{border-left-color:#5F6B77;font-size:22px;line-height:1.48;color:#3B4754}
+.k-api-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.k-api-logo{height:54px;width:auto;object-fit:contain;flex-shrink:0}
+.k-api-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1 1 auto;min-height:0}
+.k-api-col{background:#FAFBFD;border:1.5px solid #D5DDE6;border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:5px;min-height:0}
+.k-api-col p{margin:0;font-size:16.5px;line-height:1.33;color:#1E2833}
+.k-api-col p b{color:#24476E}
+body.k-reflow .k-disc-card{font-size:18px;padding:16px 18px}
+body.k-reflow .k-disc-card.en{font-size:16px}
+body.k-reflow .k-api-grid{grid-template-columns:1fr}
+body.k-reflow .k-api-col p{font-size:15px}
+
 
