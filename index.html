@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>LEQEMBI in Clinical Practice: Current Evidence and Real-World Experience</title>
 <link rel="stylesheet" href="fonts.css?v=5bea1193">
-<link rel="stylesheet" href="deck.css?v=21c21159">
+<link rel="stylesheet" href="deck.css?v=9672a6fd">
 <link rel="stylesheet" href="v2.css?v=f9294745">
 </head>
-<body class="lang-zh">
+<body class="lang-zh" data-timer="36">
 <!-- lecture-deck-workflow 樣板｜canvas 1920x1080 -->
 
 <main id="k-stage">
@@ -59,6 +59,7 @@
 <div id="k-chrome" aria-hidden="true">
   <span id="k-chapter"></span>
   <span id="k-track"><span id="k-bar" style="display:block"></span></span>
+  <span id="k-timer" class="present-only" title="點擊暫停／繼續｜T 隱藏／顯示｜Shift+T 重設"></span>
   <span id="k-counter"></span>
 </div>
 <div id="k-sub" aria-live="polite"></div>
@@ -71,7 +72,8 @@
   <div class="modes">
     <div class="mode">
       <h2>🎤 主講模式</h2>
-      <p>我自己講、自己翻頁。<br>← → 翻頁與逐步揭示，N 看逐字稿，O 總覽，B 黑屏。</p>
+      <p>我自己講、自己翻頁。<br>← → 翻頁與逐步揭示，N 看逐字稿，O 總覽，B 黑屏，T 計時器。</p>
+      <div class="opt" data-opt="timer"><b>計時</b><label><input type="checkbox" id="k-timer-on" checked>倒數</label><input type="number" id="k-timer-min" min="1" max="300" step="1" value="36" aria-label="演講分鐘數"><span class="k-unit">分鐘</span></div>
       <button class="go" id="kgo-present">開始主講</button>
     </div>
     <div class="mode">
@@ -83,7 +85,7 @@
       <button class="go sage" id="kgo-auto">開始自動播放</button>
     </div>
   </div>
-  <p class="kb">版本 20261218-9734｜自動播放中：空白鍵 暫停／繼續｜← → 上一句／下一句｜S 字幕｜M 配樂｜移動滑鼠叫出控制列，「選單」回到這裡</p>
+  <p class="kb">版本 20261219-3ac9｜自動播放中：空白鍵 暫停／繼續｜← → 上一句／下一句｜S 字幕｜M 配樂｜移動滑鼠叫出控制列，「選單」回到這裡</p>
 </div></div>
 
 <!-- 控制列 -->
@@ -122,6 +124,6 @@
 <audio id="k-voice" preload="auto"></audio>
 <audio id="k-bgm" preload="auto" loop></audio>
 <script src="beats.js?v=7af914d8"></script>
-<script src="deck.js?v=f841035b"></script>
+<script src="deck.js?v=55a2da73"></script>
 </body>
 </html>

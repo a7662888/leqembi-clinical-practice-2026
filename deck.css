@@ -59,6 +59,18 @@ strong{font-weight:900}
 #k-track{flex:1 1 auto;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden}
 #k-bar{height:100%;width:100%;background:var(--butter);transform:scaleX(0);transform-origin:0 50%;transition:transform .3s linear}  /* 只動 transform，不動 width */
 #k-counter{font-variant-numeric:tabular-nums;font-weight:800;color:var(--ink-2);white-space:nowrap}
+#k-timer{display:none;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;background:#F5F7FA;
+  border:1.5px solid var(--line-2);font-variant-numeric:tabular-nums;font-weight:700;font-size:17px;
+  color:var(--ink-2);white-space:nowrap;cursor:pointer;user-select:none}
+body.present:not(.all):not(.k-timer-off) #k-timer{display:inline-flex}
+#k-timer .k-t-sep{opacity:.45;font-weight:400}
+#k-timer .k-t-exp{color:var(--muted);font-weight:600}
+#k-timer.is-armed{opacity:.72}
+#k-timer.is-paused{border-style:dashed;opacity:.85}
+#k-timer.is-warn{color:#B45309;background:#FFFBEB;border-color:#F59E0B}
+#k-timer.is-warn .k-t-exp{color:#B45309;opacity:.85}
+#k-timer.is-over{color:#B91C1C;background:#FEF2F2;border-color:#EF4444}
+#k-timer.is-over .k-t-exp{color:#B91C1C;opacity:.85}
 .k-cite{flex:0 0 auto;margin:18px 0 0;padding-top:12px;border-top:2px solid var(--line-2);
   font-size:18px;line-height:1.45;color:var(--muted)}
 
@@ -420,6 +432,9 @@ template.k-narr{display:none}
   border-radius:999px;cursor:pointer}
 #k-start .opt label:has(input:checked){border-color:var(--navy);background:var(--navy-wash)}
 #k-start .opt label.dis{opacity:.4;pointer-events:none}
+#k-start .opt input[type="number"]{width:68px;padding:4px 8px;border:2px solid var(--line);border-radius:10px;
+  font-size:16px;font-weight:700;text-align:center;color:var(--ink);font-variant-numeric:tabular-nums;background:#FFFFFF}
+#k-start .opt .k-unit{font-size:16px;color:var(--ink-2);font-weight:600}
 #k-start .go{margin-top:auto;padding:14px 0;border-radius:14px;font-size:22px;font-weight:900;text-align:center;
   color:#FFFFFF;background:var(--navy);box-shadow:0 5px 0 #15304D;transition:transform .08s,box-shadow .08s}
 #k-start .go:active{transform:translateY(4px);box-shadow:0 1px 0 #15304D}

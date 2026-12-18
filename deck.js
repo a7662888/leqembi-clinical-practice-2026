@@ -150,9 +150,10 @@
       toggleBtn.innerHTML = currentLang === 'zh' ? '🌐 <span style="font-weight:900">EN</span> / 中文' : '🌐 <span style="font-weight:900">中文</span> / EN';
       toggleBtn.setAttribute('title', currentLang === 'zh' ? '點擊切換為英文 / Switch to English' : '點擊切換為繁體中文 / Switch to Traditional Chinese');
     }
+    if (typeof updPresTimer === 'function') updPresTimer();
   }          // mode: 'present' | 'auto'
   let voice = null, subOn = true, bgmOn = true, playing = false, beatIdx = -1, timer = null, subTimer = null;
-  const chrome = { chap: $('#k-chapter'), bar: $('#k-bar'), counter: $('#k-counter') };
+  const chrome = { chap: $('#k-chapter'), bar: $('#k-bar'), counter: $('#k-counter'), timer: $('#k-timer') };
   const vEl = $('#k-voice'), bEl = $('#k-bgm'), sub = $('#k-sub');
   if (A.bgm && bEl) bEl.src = A.bgm;
 
@@ -187,6 +188,7 @@
       if (idx === cur) v.play().catch(() => {}); else v.pause();
     }));
     renderNotes();
+    updPresTimer();
   }
   /* 標題自動保持一行：不同手機／瀏覽器字寬不同，標題一折行就把整頁往下推、壓到結論條。
      折行時逐步縮小字級（最多到 82%），量測在頁面顯示時做。 */
@@ -198,8 +200,12 @@
     const one = () => h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight) < 1.5;
     while (!one() && fs > base * 0.82) { fs -= base * 0.03; h.style.fontSize = fs + 'px'; }
   }
-  function go(i, st = 0) { cur = Math.max(0, Math.min(slides.length - 1, i)); step = st; render(); }
+  function go(i, st = 0) {
+    if (mode === 'present' && !showAll && ptState === 'armed' && i !== cur) startPresTimer();
+    cur = Math.max(0, Math.min(slides.length - 1, i)); step = st; render();
+  }
   function next() {
+    if (mode === 'present' && !showAll && ptState === 'armed') startPresTimer();
     if (step < +slides[cur].dataset.steps) { step++; render(); }
     else if (cur < slides.length - 1) go(cur + 1, 0);
   }
@@ -403,7 +409,7 @@
   handle.addEventListener('click', e => { e.stopPropagation(); if (ctl && !ctl.classList.contains('hide') && !document.body.classList.contains('ctl-below')) ctl.classList.add('hide'); else wake(); });
   if (ctl) ctl.addEventListener('click', () => wake());   // 操作控制列時延長顯示
   // 手機主講：點畫面右側 2/3＝下一步、左側 1/3＝上一步（點到按鈕、選項、圖片等互動元件時照常互動）
-  const INTERACTIVE = 'button,a,input,label,select,textarea,.k-opt,.k-flip,img.zoom,td.cell,[data-step-btn],.k-nav,#k-ctl,#k-start,#k-handle,#k-overview,#k-notes,#k-end,#k-zoom';
+  const INTERACTIVE = 'button,a,input,label,select,textarea,.k-opt,.k-flip,img.zoom,td.cell,[data-step-btn],.k-nav,#k-ctl,#k-start,#k-handle,#k-overview,#k-notes,#k-end,#k-zoom,#k-timer';
   // iOS Safari 點在非互動區域不送 click，所以用 pointer 事件自己判斷「輕點」（位移 <12px、<450ms；滑動另由 touchend 處理）
   let pd = null;
   document.addEventListener('pointerdown', e => { pd = (e.pointerType === 'touch' || TOUCH) ? { x: e.clientX, y: e.clientY, t: Date.now(), el: e.target } : null; }, { passive: true });
@@ -438,6 +444,8 @@
       case 'Home': go(0, 0); break;
       case 'End': go(slides.length - 1, +slides[slides.length - 1].dataset.steps); break;
       case 'b': case 'B': case '.': toggle($('#k-black')); break;
+      case 't': timerHidden = !timerHidden; syncTimerBody(); break;
+      case 'T': armPresTimer(); break;
     }
   });
   let tx = 0;
@@ -448,16 +456,117 @@
   }, { passive: true });
 
   /* ==========================================================================
+     主講倒數計時器（僅主講模式右下角顯示：總倒數＋每頁應剩基準）
+     ========================================================================== */
+  const defaultTimerMin = Math.max(0, parseInt(document.body.dataset.timer || '0', 10) || 0);
+  let timerOn = defaultTimerMin > 0;
+  let timerMin = defaultTimerMin || 30;
+  let timerHidden = false;
+  let ptState = 'armed';   // 'armed' | 'running' | 'paused'
+  let ptElapsedMs = 0, ptStartedAt = 0, ptTick = null;
+
+  const slideWeights = (() => {
+    const gapB = (A.gaps && A.gaps.beat ? A.gaps.beat : 280) / 1000;
+    const gapS = (A.gaps && A.gaps.slide ? A.gaps.slide : 700) / 1000;
+    const w = slides.map((_, idx) => {
+      const sb = BEATS.filter(b => b.slide === idx + 1);
+      if (sb.length) {
+        const sumB = sb.reduce((acc, b) => {
+          const durs = b.dur ? Object.values(b.dur).filter(v => typeof v === 'number' && v > 0) : [];
+          return acc + (durs.length ? durs[0] : Math.max(2, (b.text || '').length / 4));
+        }, 0);
+        return Math.max(3, sumB + Math.max(0, sb.length - 1) * gapB + gapS);
+      }
+      const chars = (narr[idx] || []).reduce((acc, l) => acc + (l.text || '').length, 0);
+      return chars > 0 ? Math.max(5, chars / 4 + gapS) : 10;
+    });
+    const tot = w.reduce((a, b) => a + b, 0) || 1;
+    return w.map(x => x / tot);
+  })();
+
+  function expectedRemainingSec(slideIdx) {
+    let frac = 0;
+    for (let i = slideIdx; i < slideWeights.length; i++) frac += slideWeights[i];
+    return timerMin * 60 * frac;
+  }
+  function fmtPresClock(sec) {
+    const neg = sec < -0.5;
+    const t = Math.round(Math.abs(sec));
+    const m = Math.floor(t / 60), s = t % 60;
+    return `${neg ? '-' : ''}${pad(m)}:${pad(s)}`;
+  }
+  function syncTimerBody() {
+    document.body.classList.toggle('k-timer-off', !timerOn || timerHidden);
+  }
+  function updPresTimer() {
+    const el = chrome.timer;
+    if (!el) return;
+    if (!timerOn || showAll || mode !== 'present') return;
+    const totalSec = timerMin * 60;
+    const elapsedSec = (ptElapsedMs + (ptState === 'running' ? Date.now() - ptStartedAt : 0)) / 1000;
+    const remSec = totalSec - elapsedSec;
+    const expSec = expectedRemainingSec(cur);
+    const icon = ptState === 'paused' ? '⏸' : '⏱';
+    const isEn = currentLang === 'en';
+    const lLeft = isEn ? 'Left' : '剩';
+    const lTarget = isEn ? 'Target' : '應剩';
+    el.innerHTML = `${icon} ${lLeft} ${fmtPresClock(remSec)}<span class="k-t-sep">｜</span><span class="k-t-exp">${lTarget} ${fmtPresClock(expSec)}</span>`;
+    el.classList.toggle('is-armed', ptState === 'armed');
+    el.classList.toggle('is-paused', ptState === 'paused');
+    const isOver = remSec < 0;
+    const isWarn = !isOver && (remSec <= 300 || (ptState === 'running' && (expSec - remSec) > 90));
+    el.classList.toggle('is-over', isOver);
+    el.classList.toggle('is-warn', isWarn);
+  }
+  function stopPtTick() { if (ptTick) { clearInterval(ptTick); ptTick = null; } }
+  function armPresTimer() {
+    stopPtTick(); ptState = 'armed'; ptElapsedMs = 0; ptStartedAt = 0;
+    syncTimerBody(); updPresTimer();
+  }
+  function startPresTimer() {
+    if (!timerOn || showAll || mode !== 'present') return;
+    if (ptState === 'running') return;
+    ptStartedAt = Date.now(); ptState = 'running';
+    stopPtTick(); ptTick = setInterval(updPresTimer, 500);
+    updPresTimer();
+  }
+  function pausePresTimer() {
+    if (ptState !== 'running') return;
+    ptElapsedMs += Date.now() - ptStartedAt;
+    ptState = 'paused'; stopPtTick(); updPresTimer();
+  }
+  function togglePresTimerRun() {
+    if (!timerOn) return;
+    if (ptState === 'running') pausePresTimer(); else startPresTimer();
+  }
+  if (chrome.timer) {
+    chrome.timer.addEventListener('click', e => { e.stopPropagation(); togglePresTimerRun(); });
+  }
+
+  /* ==========================================================================
      開場選單：主講（我來控制）／自動播放（選配音、字幕、配樂）
      ========================================================================== */
   const KEY = 'lecture-deck:' + (document.title || location.pathname);
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ voice, subOn, bgmOn })); } catch (_) {} }
-  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o.voice) voice = o.voice; if (o.subOn !== undefined) subOn = o.subOn; if (o.bgmOn !== undefined) bgmOn = o.bgmOn; } catch (_) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ voice, subOn, bgmOn, timerOn, timerMin })); } catch (_) {} }
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (o.voice) voice = o.voice;
+    if (o.subOn !== undefined) subOn = o.subOn;
+    if (o.bgmOn !== undefined) bgmOn = o.bgmOn;
+    if (o.timerOn !== undefined) timerOn = !!o.timerOn;
+    if (typeof o.timerMin === 'number' && o.timerMin > 0) timerMin = Math.round(o.timerMin);
+  } catch (_) {}
   const firstVoice = Object.keys(A.voices || {}).find(hasVoice);
   if (!voice || (voice !== 'off' && !hasVoice(voice))) voice = firstVoice || 'off';   // 預設：第一個已配好的聲音
   if (Q.get('voice')) voice = Q.get('voice') === 'off' || !hasVoice(Q.get('voice')) ? 'off' : Q.get('voice');
   if (Q.get('sub') === '0') subOn = false;
   if (Q.get('bgm') === '0') bgmOn = false;
+  if (Q.get('timer') !== null) {
+    const tv = Q.get('timer');
+    if (tv === '0' || tv === 'off') timerOn = false;
+    else { const tm = parseInt(tv, 10); if (tm > 0) { timerOn = true; timerMin = tm; } }
+  }
+  syncTimerBody();
 
   const menu = $('#k-start');
   function buildMenu() {
@@ -475,6 +584,18 @@
       mbox.checked = bgmOn && !!A.bgm; if (!A.bgm) mbox.closest('label').classList.add('dis');
       mbox.addEventListener('change', () => { bgmOn = mbox.checked; save(); setToggles(); });
     }
+    const tOn = menu.querySelector('#k-timer-on'), tMin = menu.querySelector('#k-timer-min');
+    if (tOn) {
+      tOn.checked = timerOn;
+      tOn.addEventListener('change', () => { timerOn = tOn.checked; save(); armPresTimer(); });
+    }
+    if (tMin) {
+      tMin.value = timerMin;
+      tMin.addEventListener('change', () => {
+        const v = Math.max(1, Math.min(300, parseInt(tMin.value, 10) || 30));
+        tMin.value = v; timerMin = v; save(); armPresTimer();
+      });
+    }
     const autoBtn = menu.querySelector('#kgo-auto');
     if (autoBtn && !BEATS.length) { autoBtn.disabled = true; autoBtn.textContent = '尚未產生逐字稿拍點（build_beats.py）'; }
     on(menu.querySelector('#kgo-present'), () => enter('present'));
@@ -490,10 +611,10 @@
       t.textContent = '點畫面右側：下一步｜左側：上一步｜右下角 ☰：控制列';
       document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
     }
-    if (m === 'auto') { const n = Math.max(0, BEATS.findIndex(b => b.slide >= cur + 1)); startAuto(cur === 0 ? 0 : n); }
-    else { pauseAuto(); }
+    if (m === 'auto') { pausePresTimer(); const n = Math.max(0, BEATS.findIndex(b => b.slide >= cur + 1)); startAuto(cur === 0 ? 0 : n); }
+    else { pauseAuto(); syncTimerBody(); updPresTimer(); }
   }
-  function openMenu() { pauseAuto(); mode = null; document.body.classList.remove('present', 'auto'); menu && menu.classList.remove('off'); }
+  function openMenu() { pauseAuto(); pausePresTimer(); mode = null; document.body.classList.remove('present', 'auto'); menu && menu.classList.remove('off'); }
   on($('#kend-again'), () => { $('#k-end').classList.remove('on'); go(0, 0); enter('auto'); }); on($('#kend-replay'), () => { $('#k-end').classList.remove('on'); go(0, 0); enter('auto'); }); on($('#kend-present'), () => { $('#k-end').classList.remove('on'); go(0, 0); enter('present'); });
   on($('#kend-menu'), () => { $('#k-end').classList.remove('on'); go(0, 0); openMenu(); });
 
@@ -519,5 +640,5 @@
   if (showAll) { menu && menu.classList.add('off'); mode = 'present'; document.body.classList.add('present', 'all'); step = 99; render(); }
   else if (Q.get('mode') === 'present' || Q.get('mode') === 'auto') enter(Q.get('mode'));
   addEventListener('hashchange', () => { const m = location.hash.match(/^#(\d+)$/); if (m && +m[1] - 1 !== cur) go(+m[1] - 1, 0); });
-  window.__deck = { go, next, prev, applyLang, get state() { return { cur, step, mode, voice, subOn, bgmOn, playing, beatIdx, lang: currentLang }; } };
+  window.__deck = { go, next, prev, applyLang, resetTimer: armPresTimer, toggleTimerRun: togglePresTimerRun, get state() { return { cur, step, mode, voice, subOn, bgmOn, playing, beatIdx, lang: currentLang, timer: { on: timerOn, min: timerMin, state: ptState, hidden: timerHidden } }; } };
 })();
